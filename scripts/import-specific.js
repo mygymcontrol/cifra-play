@@ -1,5 +1,5 @@
 const { google } = require('googleapis')
-const pdf = require('pdf-parse')
+const { pdfToCifraText } = require('./lib/pdf-cifra')
 const { createClient } = require('@supabase/supabase-js')
 const path = require('path')
 
@@ -62,8 +62,8 @@ async function main() {
       const buffer = Buffer.from(dlRes.data)
 
       // Parse PDF
-      const data = await pdf(buffer)
-      let content = data.text || ''
+      // Usa a posição real dos acordes no PDF (ver lib/pdf-cifra.js)
+      let content = await pdfToCifraText(buffer)
 
       if (!content.trim()) {
         console.log(`   ⚠️  PDF sem texto`)
