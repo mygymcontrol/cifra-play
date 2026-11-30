@@ -35,10 +35,25 @@ export default function LoginPage() {
     }
 
     // Agora fazer login com a senha padrão
-    const { error: signInError } = await supabase.auth.signInWithPassword({
+    let { error: signInError } = await supabase.auth.signInWithPassword({
       email: normalizedEmail,
       password: DEFAULT_PASSWORD,
     })
+
+    // Senha diferente da padrão: pede para redefinir e tenta de novo
+    if (signInError) {
+      const reset = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, resetPassword: true }),
+      })
+      if (reset.ok) {
+        ;({ error: signInError } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password: DEFAULT_PASSWORD,
+        }))
+      }
+    }
 
     if (signInError) {
       setError('Erro ao entrar. Tente novamente.')
