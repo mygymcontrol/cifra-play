@@ -7,7 +7,7 @@ import { isChordLine } from '@/utils/chord-detection'
 import { isSectionLine } from '@/utils/section-detection'
 import { normalizeChordSpacing } from '@/utils/chord-align'
 import { wrapChordLyric, isLyricLine } from '@/utils/chord-wrap'
-import { useCharColumns } from '@/hooks/useCharColumns'
+import { useCifraFont } from '@/hooks/useCharColumns'
 import { NOTES } from '@/types'
 
 const CHORD_COLORS = {
@@ -37,7 +37,6 @@ interface CifraEditorProps {
 
 export function CifraEditor({ content, originalContent, originalTom, initialTranspose, title, artist, onSave, onTomChange, onRestore, sectionRepeats: savedRepeats, onSectionRepeatsChange, sectionColors: savedColors, onSectionColorsChange }: CifraEditorProps) {
   const [transpose, setTranspose] = useState(initialTranspose || 0)
-  const [fontSize, setFontSize] = useState(8)
   const [editing, setEditing] = useState(false)
   const [editContent, setEditContent] = useState(content)
   const [chordColor, setChordColor] = useState<ChordColor>('blue')
@@ -47,10 +46,11 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
   const [activeRepeatLine, setActiveRepeatLine] = useState<number | null>(null)
   const [activeColorLine, setActiveColorLine] = useState<number | null>(null)
   const [lastFocusedLine, setLastFocusedLine] = useState<number | null>(null)
-  const { ref: contentRef, cols } = useCharColumns<HTMLDivElement>(fontSize, !editing)
 
   const rawContent = editing ? editContent : content
   const displayContent = normalizeChordSpacing(transposeContent(rawContent, transpose))
+  const font = useCifraFont<HTMLDivElement>(displayContent, !editing)
+  const { ref: contentRef, fontSize, cols } = font
   const currentTom = originalTom
     ? NOTES[(NOTES.indexOf(originalTom as any) + transpose + 12) % 12]
     : null
@@ -523,20 +523,28 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Fonte:</span>
           <button
-            onClick={() => setFontSize((s) => Math.max(7, s - 1))}
+            onClick={font.decrease}
             className="w-7 h-7 flex items-center justify-center rounded bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-white hover:bg-gray-50"
             aria-label="Diminuir fonte"
           >
             <span className="text-xs font-bold">A-</span>
           </button>
-          <span className="text-xs font-medium w-6 text-center">{fontSize}</span>
+          <span className="text-xs font-medium w-6 text-center">{Math.round(fontSize)}</span>
           <button
-            onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+            onClick={font.increase}
             className="w-7 h-7 flex items-center justify-center rounded bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-white hover:bg-gray-50"
             aria-label="Aumentar fonte"
           >
             <span className="text-xs font-bold">A+</span>
           </button>
+          {!font.autoFit && (
+            <button
+              onClick={font.resetFit}
+              className="text-xs text-gray-500 hover:underline"
+            >
+              Ajustar à tela
+            </button>
+          )}
         </div>
 
         <div className="w-px h-6 bg-gray-300 hidden sm:block" />

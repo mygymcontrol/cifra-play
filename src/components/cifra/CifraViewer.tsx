@@ -6,7 +6,7 @@ import { isChordLine } from '@/utils/chord-detection'
 import { isSectionLine } from '@/utils/section-detection'
 import { normalizeChordSpacing } from '@/utils/chord-align'
 import { wrapChordLyric, isLyricLine } from '@/utils/chord-wrap'
-import { useCharColumns } from '@/hooks/useCharColumns'
+import { useCifraFont } from '@/hooks/useCharColumns'
 import { NOTES } from '@/types'
 import { Minus, Plus, Printer, RotateCcw } from 'lucide-react'
 
@@ -19,13 +19,13 @@ interface CifraViewerProps {
 
 export function CifraViewer({ content, originalTom, title, artist }: CifraViewerProps) {
   const [transpose, setTranspose] = useState(0)
-  const [fontSize, setFontSize] = useState(8)
   const printRef = useRef<HTMLDivElement>(null)
-  const { ref: contentRef, cols } = useCharColumns<HTMLDivElement>(fontSize)
 
-  const displayContent = transpose === 0 
-    ? normalizeChordSpacing(content) 
+  const displayContent = transpose === 0
+    ? normalizeChordSpacing(content)
     : normalizeChordSpacing(transposeContent(content, transpose))
+  const font = useCifraFont<HTMLDivElement>(displayContent)
+  const { ref: contentRef, fontSize, cols } = font
   const currentTom = originalTom
     ? NOTES[(NOTES.indexOf(originalTom as any) + transpose + 12) % 12]
     : null
@@ -233,20 +233,28 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Fonte:</span>
           <button
-            onClick={() => setFontSize((s) => Math.max(7, s - 1))}
+            onClick={font.decrease}
             className="w-7 h-7 flex items-center justify-center rounded bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-white hover:bg-gray-50"
             aria-label="Diminuir fonte"
           >
             <span className="text-xs font-bold">A-</span>
           </button>
-          <span className="text-xs font-medium w-6 text-center">{fontSize}</span>
+          <span className="text-xs font-medium w-6 text-center">{Math.round(fontSize)}</span>
           <button
-            onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+            onClick={font.increase}
             className="w-7 h-7 flex items-center justify-center rounded bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-white hover:bg-gray-50"
             aria-label="Aumentar fonte"
           >
             <span className="text-xs font-bold">A+</span>
           </button>
+          {!font.autoFit && (
+            <button
+              onClick={font.resetFit}
+              className="text-xs text-primary-600 hover:underline"
+            >
+              Ajustar à tela
+            </button>
+          )}
         </div>
 
         {/* Separador */}

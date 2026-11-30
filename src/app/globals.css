@@ -48,10 +48,14 @@
   font-family: 'Courier New', Courier, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* Caracteres mais juntos: cabe mais texto por linha sem reduzir a fonte.
+     Como todos os caracteres encolhem igual, os acordes continuam alinhados. */
+  letter-spacing: -0.07em;
   width: 100%;
   tab-size: 8;
   -moz-tab-size: 8;
-  overflow-x: auto;
+  /* A fonte se ajusta à largura; as caixas de seção usam margem negativa */
+  overflow-x: visible;
   color: #000000;
 }
 
