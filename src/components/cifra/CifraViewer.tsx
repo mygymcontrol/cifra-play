@@ -5,6 +5,8 @@ import { transposeContent } from '@/utils/transpose'
 import { isChordLine } from '@/utils/chord-detection'
 import { isSectionLine } from '@/utils/section-detection'
 import { normalizeChordSpacing } from '@/utils/chord-align'
+import { wrapChordLyric, isLyricLine } from '@/utils/chord-wrap'
+import { useCharColumns } from '@/hooks/useCharColumns'
 import { NOTES } from '@/types'
 import { Minus, Plus, Printer, RotateCcw } from 'lucide-react'
 
@@ -19,6 +21,7 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
   const [transpose, setTranspose] = useState(0)
   const [fontSize, setFontSize] = useState(8)
   const printRef = useRef<HTMLDivElement>(null)
+  const { ref: contentRef, cols } = useCharColumns<HTMLDivElement>(fontSize)
 
   const displayContent = transpose === 0 
     ? normalizeChordSpacing(content) 
@@ -89,8 +92,10 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
     const groups: { isRefrao: boolean; isPonte: boolean; isCoro: boolean; isPreRefrao: boolean; elements: React.ReactNode[] }[] = []
     let currentGroup: { isRefrao: boolean; isPonte: boolean; isCoro: boolean; isPreRefrao: boolean; elements: React.ReactNode[] } | null = null
     let prevWasEmpty = false
-    
+    let skipNext = false
+
     for (let i = 0; i < lines.length; i++) {
+      if (skipNext) { skipNext = false; continue }
       const line = lines[i]
       const trimmed = line.trim()
       const lineIsRefrao = isRefraoLine[i]
@@ -133,14 +138,28 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
           )
         } else {
           element = (
-            <div key={i} className="section-header mt-2 mb-0.5 text-primary-600 font-bold whitespace-pre">
+            <div key={i} className="section-header mt-2 mb-0.5 text-primary-600 font-bold whitespace-pre-wrap break-words">
               {line}
             </div>
           )
         }
+      } else if (trimmed.length > 0 && isChordLine(line) && isLyricLine(lines[i + 1], isChordLine, isSectionLine)) {
+        // Acorde + letra: quebra os dois juntos para caber na tela
+        skipNext = true
+        const lyricBold = lineIsRefrao ? 'font-bold' : ''
+        element = (
+          <div key={i}>
+            {wrapChordLyric(line, lines[i + 1], cols).map(([c, l], k) => (
+              <div key={k}>
+                <div className="chord-line text-primary-600 font-bold whitespace-pre">{c || '\u00A0'}</div>
+                <div className={`whitespace-pre text-gray-900 dark:text-gray-100 ${lyricBold}`}>{l || '\u00A0'}</div>
+              </div>
+            ))}
+          </div>
+        )
       } else if (trimmed.length > 0 && isChordLine(line)) {
         element = (
-          <div key={i} className={`chord-line text-primary-600 font-bold whitespace-pre`}>
+          <div key={i} className={`chord-line text-primary-600 font-bold whitespace-pre-wrap break-words`}>
             {line}
           </div>
         )
@@ -148,7 +167,7 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
         element = <div key={i} className="whitespace-pre">{'\u00A0'}</div>
       } else {
         element = (
-          <div key={i} className={`whitespace-pre text-gray-900 dark:text-gray-100 ${lineIsRefrao ? 'font-bold' : ''}`}>
+          <div key={i} className={`whitespace-pre-wrap break-words text-gray-900 dark:text-gray-100 ${lineIsRefrao ? 'font-bold' : ''}`}>
             {line}
           </div>
         )
@@ -261,6 +280,7 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
 
         {/* Corpo */}
         <div
+          ref={contentRef}
           className="cifra-content font-mono leading-relaxed"
           style={{ fontSize: `${fontSize}px`, lineHeight: '1.3' }}
         >

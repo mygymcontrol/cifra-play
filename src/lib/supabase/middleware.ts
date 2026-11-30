@@ -33,11 +33,16 @@ export async function updateSession(request: NextRequest) {
   )
 
   // Refresh session if expired
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error } = await supabase.auth.getUser()
+
+  // Falha temporária de rede/servidor do Supabase não deve deslogar o usuário
+  const isTransientError =
+    !!error && (error.name === 'AuthRetryableFetchError' || (error.status ?? 0) >= 500)
 
   // Redirect unauthenticated users to login
   if (
     !user &&
+    !isTransientError &&
     !request.nextUrl.pathname.startsWith('/login') &&
     !request.nextUrl.pathname.startsWith('/auth/callback') &&
     !request.nextUrl.pathname.startsWith('/api')

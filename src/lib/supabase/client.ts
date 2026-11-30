@@ -17,19 +17,29 @@ export function createClient() {
         getAll() {
           // Lê todos os cookies do documento
           if (typeof document === 'undefined') return []
-          return document.cookie.split(';').map((c) => {
-            const [name, ...rest] = c.trim().split('=')
-            return { name, value: decodeURIComponent(rest.join('=')) }
-          })
+          if (!document.cookie) return []
+          return document.cookie
+            .split(';')
+            .map((c) => {
+              const [name, ...rest] = c.trim().split('=')
+              const raw = rest.join('=')
+              let value = raw
+              try { value = decodeURIComponent(raw) } catch {}
+              return { name, value }
+            })
+            .filter((c) => c.name)
         },
         setAll(cookiesToSet) {
           if (typeof document === 'undefined') return
-          cookiesToSet.forEach(({ name, value }) => {
-            // Força maxAge de 1 ano em todos os cookies de sessão
-            const encoded = encodeURIComponent(value)
-            document.cookie = `${name}=${encoded}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax${
-              location.protocol === 'https:' ? '; secure' : ''
-            }`
+          const secure = location.protocol === 'https:' ? '; secure' : ''
+          cookiesToSet.forEach(({ name, value, options }) => {
+            // O Supabase pede para APAGAR pedaços antigos da sessão (maxAge 0).
+            // Se regravarmos esses cookies, fica um token revogado no navegador
+            // e o servidor desloga o usuário a cada troca de tela.
+            const isDelete = !value || options?.maxAge === 0
+            const maxAge = isDelete ? 0 : ONE_YEAR_SECONDS
+            const encoded = isDelete ? '' : encodeURIComponent(value)
+            document.cookie = `${name}=${encoded}; path=/; max-age=${maxAge}; samesite=lax${secure}`
           })
         },
       },

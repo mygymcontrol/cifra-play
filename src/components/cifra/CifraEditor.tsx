@@ -6,6 +6,8 @@ import { transposeContent } from '@/utils/transpose'
 import { isChordLine } from '@/utils/chord-detection'
 import { isSectionLine } from '@/utils/section-detection'
 import { normalizeChordSpacing } from '@/utils/chord-align'
+import { wrapChordLyric, isLyricLine } from '@/utils/chord-wrap'
+import { useCharColumns } from '@/hooks/useCharColumns'
 import { NOTES } from '@/types'
 
 const CHORD_COLORS = {
@@ -45,6 +47,7 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
   const [activeRepeatLine, setActiveRepeatLine] = useState<number | null>(null)
   const [activeColorLine, setActiveColorLine] = useState<number | null>(null)
   const [lastFocusedLine, setLastFocusedLine] = useState<number | null>(null)
+  const { ref: contentRef, cols } = useCharColumns<HTMLDivElement>(fontSize, !editing)
 
   const rawContent = editing ? editContent : content
   const displayContent = normalizeChordSpacing(transposeContent(rawContent, transpose))
@@ -272,8 +275,10 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
     const groups: GroupType[] = []
     let currentGroup: GroupType | null = null
     let prevWasEmpty = false
-    
+    let skipNext = false
+
     for (let i = 0; i < lines.length; i++) {
+      if (skipNext) { skipNext = false; continue }
       const line = lines[i]
       const trimmed = line.trim()
       const lineIsRefrao = isRefraoArr[i]
@@ -373,9 +378,23 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
             )}
           </div>
         )
+      } else if (trimmed.length > 0 && isChordLine(line) && isLyricLine(lines[i + 1], isChordLine, isSectionLine)) {
+        // Acorde + letra: quebra os dois juntos para caber na tela
+        skipNext = true
+        const lyricBold = lineIsRefrao ? 'font-bold' : ''
+        element = (
+          <div key={i}>
+            {wrapChordLyric(line, lines[i + 1], cols).map(([c, l], k) => (
+              <div key={k}>
+                <div className={`chord-line ${color.class} font-bold whitespace-pre`}>{c || '\u00A0'}</div>
+                <div className={`whitespace-pre text-gray-900 dark:text-gray-100 ${lyricBold}`}>{l || '\u00A0'}</div>
+              </div>
+            ))}
+          </div>
+        )
       } else if (trimmed.length > 0 && isChordLine(line)) {
         element = (
-          <div key={i} className={`chord-line ${color.class} font-bold whitespace-pre`}>
+          <div key={i} className={`chord-line ${color.class} font-bold whitespace-pre-wrap break-words`}>
             {line}
           </div>
         )
@@ -383,7 +402,7 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
         element = <div key={i} className="whitespace-pre">{'\u00A0'}</div>
       } else {
         element = (
-          <div key={i} className={`whitespace-pre text-gray-900 dark:text-gray-100 ${lineIsRefrao ? 'font-bold' : ''}`}>
+          <div key={i} className={`whitespace-pre-wrap break-words text-gray-900 dark:text-gray-100 ${lineIsRefrao ? 'font-bold' : ''}`}>
             {line}
           </div>
         )
@@ -744,6 +763,7 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
           </div>
         ) : (
           <div
+            ref={contentRef}
             className="cifra-content font-mono"
             style={{ fontSize: `${fontSize}px`, lineHeight: '1.3' }}
           >
