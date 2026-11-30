@@ -290,7 +290,7 @@ export function CifraViewer({ content, originalTom, title, artist }: CifraViewer
         <div
           ref={contentRef}
           className="cifra-content font-mono leading-relaxed"
-          style={{ fontSize: `${fontSize}px`, lineHeight: '1.3' }}
+          style={{ fontSize: `${fontSize}px`, lineHeight: '1.2' }}
         >
           {renderContent(displayContent)}
         </div>

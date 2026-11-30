@@ -773,7 +773,7 @@ export function CifraEditor({ content, originalContent, originalTom, initialTran
           <div
             ref={contentRef}
             className="cifra-content font-mono"
-            style={{ fontSize: `${fontSize}px`, lineHeight: '1.3' }}
+            style={{ fontSize: `${fontSize}px`, lineHeight: '1.2' }}
           >
             {renderContent(displayContent)}
           </div>
